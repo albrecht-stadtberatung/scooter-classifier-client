@@ -26,6 +26,7 @@ export const LABEL_DE = {
   33: 'Zu wenig Umgebung zu sehen',
   35: 'Auf dem Blindenleitsystem',
   36: 'Kein gültiges Rollerfoto',
+  37: 'Blockiert eine Straßenbahnhaltestelle',
 }
 
 // The answer to the person who took the photo, per verdict (and can't-tell reason).

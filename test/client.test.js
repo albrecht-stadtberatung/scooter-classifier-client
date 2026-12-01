@@ -74,7 +74,7 @@ test('an empty answer throws', () => {
 })
 
 test('every label of the current labels file has a German name', () => {
-  const ids = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15, 17, 18, 20, 25, 27, 28, 29, 30, 31, 33, 35, 36]
+  const ids = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15, 17, 18, 20, 25, 27, 28, 29, 30, 31, 33, 35, 36, 37]
   assert.deepEqual(Object.keys(LABEL_DE).map(Number).sort((a, b) => a - b), ids)
 })
 
