@@ -13,9 +13,11 @@ const SPACE = 'albrecht-stadtberatung/scooter-parking-compliance'
  * @typedef {'accept'|'reject'|'cant_tell'} Verdict
  * @typedef {{ verdict: Verdict, ok: boolean, cantTell: 'invalid'|'insufficient_context'|null, message: string,
  *   messageDe: string, obstructing: number, labels: Label[], reasons: Reason[], warnings: string[],
- *   release: { date: string, seed: number } }} ClassifyResult
+ *   release: { date: string, seed: number }, ruleSets: RuleSetResult[] }} ClassifyResult
  * @typedef {{ id: number, name: string, nameDe: string, probability: number, present: boolean }} Label
  * @typedef {{ id: number, name: string, nameDe: string }} Reason
+ * @typedef {{ key: string, name: string, description: string|null, outcome: 'fine'|'obstructing'|'retake',
+ *   verdict: Verdict, ok: boolean, reason: string|null, labels: Reason[], unseen: Reason[] }} RuleSetResult
  */
 export async function classify (image, { timeout = 120_000 } = {}) {
   let timer
@@ -28,6 +30,9 @@ export async function classify (image, { timeout = 120_000 } = {}) {
     clearTimeout(timer)
   }
 }
+
+// A rule set's outcome under the client's verdict names, so callers can style both alike.
+const OUTCOME_VERDICT = { fine: 'accept', obstructing: 'reject', retake: 'cant_tell' }
 
 /**
  * The Space's answer (scooter_classifier.py's result) as a ClassifyResult.
@@ -42,6 +47,11 @@ export function toResult (raw) {
     id: l.id, name: l.name, nameDe: germanName(l), probability: l.probability, present: l.present,
   }))
   const byId = new Map(labels.map(l => [l.id, l]))
+  const named = ({ id, name }) => {
+    const label = byId.get(id)
+    const english = label?.name ?? name ?? String(id)
+    return { id, name: english, nameDe: LABEL_DE[id] ?? english }
+  }
   const message = MESSAGES[raw.verdict === 'cant_tell' ? `cant_tell_${raw.cant_tell_reason}` : raw.verdict]
   return {
     verdict: raw.verdict,
@@ -57,6 +67,17 @@ export function toResult (raw) {
     }),
     warnings: raw.warnings ?? [],
     release: raw.release ?? null,
+    ruleSets: (raw.rule_sets ?? []).map(rs => ({
+      key: rs.key,
+      name: rs.name,
+      description: rs.description ?? null,
+      outcome: rs.outcome,
+      verdict: OUTCOME_VERDICT[rs.outcome],
+      ok: rs.outcome === 'fine',
+      reason: rs.reason ?? null,
+      labels: (rs.label_ids ?? []).map(id => named({ id })),
+      unseen: (rs.unseen ?? []).map(named),
+    })),
   }
 }
 

@@ -77,3 +77,36 @@ test('every label of the current labels file has a German name', () => {
   const ids = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15, 17, 18, 20, 25, 27, 28, 29, 30, 31, 33, 35, 36]
   assert.deepEqual(Object.keys(LABEL_DE).map(Number).sort((a, b) => a - b), ids)
 })
+
+const UNSEEN = [{ id: 20, name: 'On a traffic island' }]
+const RULE_SETS = [
+  { key: 'free_floating', name: 'Free Floating (überall erlaubt)', description: 'Überall.', outcome: 'fine',
+    obstructing: 0.1, retake: 0.0, reason: null, label_ids: [30], unseen: UNSEEN },
+  { key: 'hannover', name: 'Hannover', description: 'Anlage 3.', outcome: 'obstructing',
+    obstructing: 0.9, retake: 0.0, reason: 'Behindert andere', label_ids: [3], unseen: UNSEEN },
+  { key: 'hub_only_berlin', name: 'Berlin (nur an Stationen)', description: 'Stationen.', outcome: 'retake',
+    obstructing: 0.2, retake: 0.8, reason: 'Das Foto zeigt zu wenig von der Umgebung', label_ids: [33], unseen: UNSEEN },
+]
+
+test('rule sets map onto the client verdicts', () => {
+  const { ruleSets } = toResult(answer({ rule_sets: RULE_SETS }))
+  assert.deepEqual(ruleSets.map(r => [r.key, r.outcome, r.verdict, r.ok]), [
+    ['free_floating', 'fine', 'accept', true],
+    ['hannover', 'obstructing', 'reject', false],
+    ['hub_only_berlin', 'retake', 'cant_tell', false],
+  ])
+  assert.equal(ruleSets[1].reason, 'Behindert andere')
+  assert.equal(ruleSets[0].reason, null)
+  assert.equal(ruleSets[2].name, 'Berlin (nur an Stationen)')
+  assert.equal(ruleSets[2].description, 'Stationen.')
+})
+
+test('rule-set labels and unseen labels carry German names', () => {
+  const [, hannover] = toResult(answer({ rule_sets: RULE_SETS })).ruleSets
+  assert.deepEqual(hannover.labels, [{ id: 3, name: 'Where people walk', nameDe: LABEL_DE[3] }])
+  assert.deepEqual(hannover.unseen, [{ id: 20, name: 'On a traffic island', nameDe: LABEL_DE[20] }])
+})
+
+test('an answer without rule_sets', () => {
+  assert.deepEqual(toResult(answer()).ruleSets, [])
+})
