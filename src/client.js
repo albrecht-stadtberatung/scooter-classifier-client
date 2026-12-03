@@ -1,13 +1,16 @@
 import { Client } from '@gradio/client'
 import { LABEL_DE, MESSAGES } from './labels.js'
 
-const SPACE = 'albrecht-stadtberatung/scooter-parking-compliance'
+// Our own server since 0.4.0. The Hugging Face Space still answers the same way: pass
+// { server: 'albrecht-stadtberatung/scooter-parking-compliance' } to use it instead.
+export const SERVER = 'https://classifier.albrecht-stadtberatung.de/'
 
 /**
  * Classify a photo of a parked scooter.
  *
  * @param {File|Blob} image
- * @param {{ timeout?: number }} options  timeout in ms, default 120 000
+ * @param {{ timeout?: number, server?: string }} options  timeout in ms, default 120 000; server: the classifier's
+ *   URL or a Hugging Face Space name, default SERVER
  * @returns {Promise<ClassifyResult>}
  *
  * @typedef {'accept'|'reject'|'cant_tell'} Verdict
@@ -19,13 +22,13 @@ const SPACE = 'albrecht-stadtberatung/scooter-parking-compliance'
  * @typedef {{ key: string, name: string, description: string|null, outcome: 'fine'|'obstructing'|'retake',
  *   verdict: Verdict, ok: boolean, reason: string|null, labels: Reason[], unseen: Reason[] }} RuleSetResult
  */
-export async function classify (image, { timeout = 120_000 } = {}) {
+export async function classify (image, { timeout = 120_000, server = SERVER } = {}) {
   let timer
   const timedOut = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error('Request timed out')), timeout)
   })
   try {
-    return toResult(await Promise.race([_predict(image), timedOut]))
+    return toResult(await Promise.race([_predict(image, server), timedOut]))
   } finally {
     clearTimeout(timer)
   }
@@ -35,7 +38,7 @@ export async function classify (image, { timeout = 120_000 } = {}) {
 const OUTCOME_VERDICT = { fine: 'accept', obstructing: 'reject', retake: 'cant_tell' }
 
 /**
- * The Space's answer (scooter_classifier.py's result) as a ClassifyResult.
+ * The classifier's answer (scooter_classifier.py's result) as a ClassifyResult.
  *
  * @param {object} raw
  * @returns {ClassifyResult}
@@ -81,8 +84,8 @@ export function toResult (raw) {
   }
 }
 
-async function _predict (image) {
-  const client = await Client.connect(SPACE)
+async function _predict (image, server) {
+  const client = await Client.connect(server)
   const result = await client.predict('/classify', { image })
   return result.data?.[0]
 }
